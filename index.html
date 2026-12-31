@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>寿司バトルタイピング</title>
+<meta name="claude:search" content="日本語のローマ字タイピングで敵を攻撃して撃破するバトルゲーム。コインでガチャを回してキャラクターを集め、編成して戦う。寿司がテーマのタイピング練習ゲーム。">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #1b1f3a; color: #2b1d12;
+    font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+  }
+  #app { width: min(860px, 100vw); background: #f6ead2; border: 8px solid #7a4a24; border-radius: 16px; overflow: hidden; }
+  header { display: flex; justify-content: space-between; padding: 12px 20px; background: #7a4a24; color: #fff; font-weight: bold; }
+  .screen { display: none; padding: 20px; text-align: center; min-height: 500px; }
+  .screen.on { display: block; }
+  h1 { font-size: 36px; margin: 24px 0 8px; }
+  .row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 28px 0 18px; }
+  button { font: inherit; cursor: pointer; border: 3px solid #7a4a24; background: #fff; border-radius: 12px; padding: 14px 24px; font-weight: bold; color: inherit; }
+  button:hover, button:focus-visible { background: #ffe39a; outline: none; }
+  .note { font-size: 14px; color: #6b5a45; line-height: 1.8; }
+
+  #arena { position: relative; display: flex; justify-content: space-between; gap: 20px; }
+  .fighter { width: 45%; }
+  .face { font-size: 72px; line-height: 1.2; }
+  .name { font-weight: bold; }
+  .bar { position: relative; height: 22px; background: #d8c6a2; border: 2px solid #7a4a24; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; width: 100%; background: #4a9d5b; transition: width .25s; }
+  .bar b { position: absolute; inset: 0; font-size: 13px; line-height: 18px; }
+  #eHp { background: #d0553f; }
+  .charge { height: 10px; margin-top: 6px; }
+  #charge { background: #e8a21d; width: 0; transition: none; }
+  .label { font-size: 12px; color: #6b5a45; }
+  .danger #charge { background: #c8362b; }
+  .hit { animation: hit .35s; }
+  @keyframes hit { 25% { transform: translateX(-10px); filter: brightness(1.8) saturate(2); } 75% { transform: translateX(10px); } }
+  .shot { position: absolute; top: 20px; font-size: 40px; pointer-events: none; }
+  .pop { position: absolute; top: 0; font-size: 30px; font-weight: bold; color: #c8362b; pointer-events: none; animation: pop .8s forwards; }
+  @keyframes pop { to { transform: translateY(-20px); opacity: 0; } }
+
+  #word { font-size: 36px; font-weight: bold; margin-top: 26px; min-height: 52px; }
+  #kana { font-size: 18px; color: #6b5a45; min-height: 28px; }
+  #roma { font: bold 30px Consolas, monospace; margin-top: 10px; word-break: break-all; }
+  #done { color: #c9b996; }
+  #next { text-decoration: underline; color: #c8362b; }
+  .miss #roma { animation: hit .15s; background: #f7c4bd; }
+  #msg { min-height: 26px; margin-top: 12px; font-weight: bold; color: #c8362b; }
+  #overlay { display: none; margin-top: 22px; }
+  .wait #overlay { display: block; }
+  .wait #typing { display: none; }
+  #overlay h2 { margin-bottom: 12px; }
+  table { margin: 20px auto; border-collapse: collapse; font-size: 18px; }
+  td { padding: 6px 18px; border-bottom: 1px solid #c9b996; text-align: left; }
+  #verdict { font-size: 32px; font-weight: bold; margin: 12px 0; }
+  #fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+  #fx > * { position: absolute; }
+  .flash { inset: 0; }
+  .banner { left: 0; right: 0; top: 32%; text-align: center; font-size: clamp(56px, 14vw, 130px); font-weight: 900; color: #ffe13a;
+    -webkit-text-stroke: 4px #b8201a; text-shadow: 0 8px 0 #5a0d0a, 0 0 40px #ff9d00; }
+  #app.quake { animation: quake .12s 8; }
+  @keyframes quake { 25% { transform: translate(-14px, 8px) rotate(-1deg); } 50% { transform: translate(12px, -10px); } 75% { transform: translate(-8px, -6px) rotate(1deg); } }
+
+  .coins { font-size: 20px; font-weight: bold; margin: 8px 0; }
+  .card { border: 4px solid #999; border-radius: 12px; background: #fff; padding: 8px; width: 148px; font-size: 13px; line-height: 1.5; font-weight: normal; }
+  .card .ic { font-size: 46px; line-height: 1.3; }
+  .card b { display: block; font-size: 14px; }
+  .card.N { border-color: #8a9a8a; }
+  .card.R { border-color: #3b7fc4; background: #e8f3ff; }
+  .card.SR { border-color: #d08a1d; background: #fff3d1; }
+  .card.SSR { border-color: #d6249f; background: linear-gradient(135deg, #ffd1d1, #fff3b0, #c9ffd6, #c9e4ff, #ecd1ff); }
+  .card.sel { outline: 5px solid #c8362b; }
+  .card:disabled { opacity: .45; cursor: default; }
+  .cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0; }
+  #capsule { font-size: 110px; margin: 20px 0; min-height: 0; }
+  #capsule.roll { animation: roll .18s infinite; }
+  @keyframes roll { 25% { transform: translateX(-18px) rotate(-25deg); } 75% { transform: translateX(18px) rotate(25deg); } }
+  .reveal { animation: reveal .45s backwards; }
+  @keyframes reveal { from { transform: scale(0) rotate(-200deg); } 70% { transform: scale(1.2); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span id="hStage">寿司バトルタイピング</span><span id="hCombo"></span></header>
+
+  <section id="title" class="screen on">
+    <h1>⚔️ 寿司バトルタイピング</h1>
+    <p>打ち切ると寿司が飛んで攻撃！ 3体の敵を撃破しよう。</p>
+    <div class="row">
+      <button data-d="0">1：やさしい</button>
+      <button data-d="1">2：ふつう</button>
+      <button data-d="2">3：むずかしい</button>
+    </div>
+    <div class="coins" id="tInfo"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="toGacha">G：🎰 ガチャ</button>
+      <button id="toChars">C：👥 キャラ編成</button>
+    </div>
+    <p class="note">クリック、または数字キー 1〜3 でスタート。Escで中断。<br>
+    半角英数（IMEオフ）がおすすめです。<br>
+    敵のゲージが満タンになると攻撃されます。<br>
+    ミスなしで打ち切ると威力1.3倍。コンボでさらにアップ。<br>
+    ミスをすると敵のゲージが少し進みます。</p>
+  </section>
+
+  <section id="play" class="screen">
+    <div id="arena">
+      <div class="fighter" id="player">
+        <div class="face" id="pFace"></div><div class="name" id="pName"></div>
+        <div class="bar"><i id="pHp"></i><b id="pText"></b></div>
+      </div>
+      <div class="fighter" id="enemy">
+        <div class="face" id="eFace"></div><div class="name" id="eName"></div>
+        <div class="bar"><i id="eHp"></i><b id="eText"></b></div>
+        <div class="bar charge"><i id="charge"></i></div>
+        <div class="label">敵の攻撃ゲージ</div>
+      </div>
+    </div>
+    <div id="typing">
+      <div id="word"></div>
+      <div id="kana"></div>
+      <div id="roma"><span id="done"></span><span id="next"></span><span id="rest"></span></div>
+    </div>
+    <div id="overlay">
+      <h2 id="oText"></h2>
+      <button id="go">戦う（Enter）</button>
+    </div>
+    <div id="msg"></div>
+  </section>
+
+  <section id="result" class="screen">
+    <h1 id="rTitle"></h1>
+    <div id="verdict"></div>
+    <table id="stats"></table>
+    <button id="again">もう一度（Enter）</button>
+    <button id="back">タイトル（Esc）</button>
+  </section>
+
+  <section id="gacha" class="screen">
+    <h1>🎰 寿司ガチャ</h1>
+    <div class="coins" id="gCoins"></div>
+    <div id="capsule">🥚</div>
+    <div class="cards" id="drawn"></div>
+    <button id="pull1">1回 100コイン（Enter）</button>
+    <button id="pull10">10連 900コイン（SR以上1体確定）</button>
+    <button class="home">戻る（Esc）</button>
+    <p class="note">排出率：N 55% / R 30% / SR 12% / SSR 3%。同じキャラが出るとレベルアップ（最大Lv5）。<br>コインはゲーム内だけのもので、敵と戦うと手に入ります。</p>
+  </section>
+
+  <section id="chars" class="screen">
+    <h1>👥 キャラ編成</h1>
+    <p>使いたいキャラをクリック</p>
+    <div class="cards" id="list"></div>
+    <button class="home">戻る（Esc）</button>
+  </section>
+</div>
+<!-- 広告枠：下の AD に AdSense の番号を入れると表示される（戦闘中は隠す） -->
+<div id="ad" style="width:min(860px,100vw);margin-top:12px" hidden></div>
+<p style="margin-top:12px;font-size:13px"><a href="about.html" style="color:#cfd6ff">遊び方</a>　<a href="privacy.html" style="color:#cfd6ff">プライバシーポリシー</a></p>
+<div id="fx"></div>
+
+<script>
+// ---- お題 [表記, よみ] : 長さごと ----
+const WORDS = [
+  [["お茶","おちゃ"],["海苔","のり"],["わさび","わさび"],["醤油","しょうゆ"],["玉子","たまご"],["必殺技","ひっさつわざ"],["お箸","おはし"],["反撃","はんげき"],["大根","だいこん"],["気合い","きあい"]],
+  [["いらっしゃい","いらっしゃい"],["会心の一撃","かいしんのいちげき"],["回る寿司屋","まわるすしや"],["がりを食べる","がりをたべる"],["雪だるま","ゆきだるま"],["大晦日の夜","おおみそかのよる"],["年越しそば","としこしそば"],["こたつでみかん","こたつでみかん"],["絶対に負けない","ぜったいにまけない"],["宇宙旅行","うちゅうりょこう"]],
+  [["今日は何を食べよう","きょうはなにをたべよう"],["猫がこたつで丸くなる","ねこがこたつでまるくなる"],["あがりを一杯ください","あがりをいっぱいください"],["除夜の鐘が聞こえる","じょやのかねがきこえる"],["これでとどめだ","これでとどめだ"],["電車を乗り過ごした","でんしゃをのりすごした"],["早起きは三文の徳","はやおきはさんもんのとく"],["板前の底力を見せる","いたまえのそこぢからをみせる"]],
+  [["新しい年もよろしくお願いします","あたらしいとしもよろしくおねがいします"],["隣の客はよく柿食う客だ","となりのきゃくはよくかきくうきゃくだ"],["東京特許許可局の許可局長","とうきょうとっきょきょかきょくのきょかきょくちょう"],["ちょっと待って、まだ食べている","ちょっとまって、まだたべている"]],
+];
+const ENEMIES = [
+  { name: "タコ入道", face: "🐙", shot: "🫧", hp: 80, atk: 12, every: 8, mix: [0,0,1] },
+  { name: "カニ将軍", face: "🦀", shot: "✂️", hp: 130, atk: 15, every: 7.5, mix: [0,1,1,2] },
+  { name: "大王イカ", face: "🦑", shot: "🌊", hp: 190, atk: 18, every: 7, mix: [1,1,2,2,3] },
+];
+const SLOW = [2, 1.3, 0.9]; // 難易度ごとの敵の攻撃間隔の倍率
+const SHOTS = ["🍣","🍤","🍙","🥚","🥒"];
+const PLAYER_HP = 100;
+const COIN_RATE = [1, 1.5, 2]; // 難易度ごとのコイン倍率
+const KILL_COINS = [60, 100, 150];
+
+// ---- キャラクター ----
+const CHARS = [
+  { id: "chef", r: "N", face: "🧑‍🍳", name: "見習い板前", text: "能力なし" },
+  { id: "cat", r: "N", face: "🐱", name: "招き猫", text: "もらえるコイン+30%", coin: 1.3 },
+  { id: "penguin", r: "N", face: "🐧", name: "ペンギン職人", text: "敵の攻撃が15%遅い", slow: 1.15 },
+  { id: "rabbit", r: "R", face: "🐰", name: "忍者うさぎ", text: "コンボの威力アップが2倍", combo: 2 },
+  { id: "robot", r: "R", face: "🤖", name: "ロボ握り", text: "HP+40", hp: 40 },
+  { id: "fox", r: "R", face: "🦊", name: "きつね巫女", text: "攻撃するたびHP4回復", heal: 4 },
+  { id: "tiger", r: "SR", face: "🐯", name: "雷神トラ", text: "攻撃力1.4倍", power: 1.4, shot: "⚡" },
+  { id: "bear", r: "SR", face: "🐻", name: "氷河のクマ", text: "3回攻撃するごとに敵ゲージを0に", freeze: 3, shot: "❄️" },
+  { id: "dragon", r: "SSR", face: "🐲", name: "龍の大将", text: "攻撃力1.7倍・HP+30", power: 1.7, hp: 30, shot: "🔥" },
+  { id: "peacock", r: "SSR", face: "🦚", name: "鳳凰の舞姫", text: "攻撃力1.4倍・1戦に1回復活", power: 1.4, revive: true, shot: "🌟" },
+];
+const RATES = { N: 55, R: 30, SR: 12, SSR: 3 };
+
+// ---- 保存 ----
+const SAVE_KEY = "sushiBattle";
+let S = { coins: 300, owned: { chef: 1 }, use: "chef" };
+try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; } catch (e) {}
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+const myChar = () => CHARS.find(c => c.id === S.use) || CHARS[0];
+
+// ---- ローマ字 ----
+const ROMA = {};
+("あ:a い:i う:u え:e お:o か:ka き:ki く:ku け:ke こ:ko さ:sa し:shi,si,ci す:su せ:se,ce そ:so た:ta ち:chi,ti つ:tsu,tu て:te と:to " +
+ "な:na に:ni ぬ:nu ね:ne の:no は:ha ひ:hi ふ:fu,hu へ:he ほ:ho ま:ma み:mi む:mu め:me も:mo や:ya ゆ:yu よ:yo ら:ra り:ri る:ru れ:re ろ:ro " +
+ "わ:wa を:wo が:ga ぎ:gi ぐ:gu げ:ge ご:go ざ:za じ:ji,zi ず:zu ぜ:ze ぞ:zo だ:da ぢ:di づ:du で:de ど:do ば:ba び:bi ぶ:bu べ:be ぼ:bo " +
+ "ぱ:pa ぴ:pi ぷ:pu ぺ:pe ぽ:po ぁ:xa,la ぃ:xi,li ぅ:xu,lu ぇ:xe,le ぉ:xo,lo ゃ:xya,lya ゅ:xyu,lyu ょ:xyo,lyo " +
+ "きゃ:kya きゅ:kyu きょ:kyo しゃ:sha,sya しゅ:shu,syu しょ:sho,syo ちゃ:cha,tya,cya ちゅ:chu,tyu,cyu ちょ:cho,tyo,cyo " +
+ "にゃ:nya にゅ:nyu にょ:nyo ひゃ:hya ひゅ:hyu ひょ:hyo みゃ:mya みゅ:myu みょ:myo りゃ:rya りゅ:ryu りょ:ryo " +
+ "ぎゃ:gya ぎゅ:gyu ぎょ:gyo じゃ:ja,zya,jya じゅ:ju,zyu,jyu じょ:jo,zyo,jyo びゃ:bya びゅ:byu びょ:byo ぴゃ:pya ぴゅ:pyu ぴょ:pyo " +
+ "、:, 。:. ー:-").split(" ").forEach(p => { const i = p.indexOf(":"); ROMA[p.slice(0,i)] = p.slice(i+1) === "," ? [","] : p.slice(i+1).split(","); });
+
+// 位置 i から打てる綴り [ローマ字, 消費するかな数]
+function options(kana, i) {
+  const out = [];
+  if (i >= kana.length) return out;
+  const c = kana[i];
+  if (c === "っ") {
+    for (const [r, n] of options(kana, i + 1))
+      if (!"aiueon,.-".includes(r[0])) out.push([r[0] + r, n + 1]);
+    out.push(["xtu", 1], ["ltu", 1], ["xtsu", 1]);
+    return out;
+  }
+  if (c === "ん") {
+    const nx = options(kana, i + 1);
+    if (nx.length && !nx.some(([r]) => "aiueony".includes(r[0]))) out.push(["n", 1]);
+    out.push(["nn", 1], ["xn", 1]);
+    return out;
+  }
+  const two = kana.slice(i, i + 2);
+  if (two.length === 2 && ROMA[two]) ROMA[two].forEach(r => out.push([r, 2]));
+  (ROMA[c] || []).forEach(r => out.push([r, 1]));
+  return out;
+}
+
+// 入力途中の候補 {i, buf} を全部持ち、1打ごとに進める
+function step(kana, states, key) {
+  const next = new Map();
+  for (const s of states) {
+    const buf = s.buf + key;
+    for (const [r, n] of options(kana, s.i)) {
+      if (!r.startsWith(buf)) continue;
+      const t = r === buf ? { i: s.i + n, buf: "" } : { i: s.i, buf };
+      next.set(t.i + ":" + t.buf, t);
+    }
+  }
+  return [...next.values()];
+}
+
+// 残りのお手本
+function guide(kana, s) {
+  let { i, buf } = s, out = "";
+  while (i < kana.length) {
+    const [r, n] = options(kana, i).find(([r]) => r.startsWith(buf));
+    out += r.slice(buf.length); i += n; buf = "";
+  }
+  return out;
+}
+
+// ---- ゲーム ----
+const $ = id => document.getElementById(id);
+let G = null, lastDiff = 1, audio = null;
+
+function beep(freq, dur, vol = 0.05, type = "sine") {
+  try {
+    audio ||= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+  } catch (e) {}
+}
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  document.activeElement.blur();
+  $("ad").hidden = !AD.client || id === "play";
+}
+
+// ---- 広告（自分のサイトに置くときに設定する） ----
+const AD = { client: "", slot: "" }; // 例: client "ca-pub-…", slot "…"
+if (AD.client && AD.slot) {
+  const s = document.createElement("script");
+  s.async = true; s.crossOrigin = "anonymous";
+  s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + AD.client;
+  document.head.append(s);
+  $("ad").innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${AD.client}" data-ad-slot="${AD.slot}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+  $("ad").hidden = false;
+  (window.adsbygoogle = window.adsbygoogle || []).push({});
+}
+
+function start(d) {
+  lastDiff = d;
+  const me = myChar(), lv = S.owned[me.id] || 1;
+  G = { diff: d, stage: 0, ok: 0, miss: 0, combo: 0, maxCombo: 0, time: 0, prev: "", last: performance.now(),
+    me, lv, maxHp: PLAYER_HP + (me.hp || 0), attacks: 0, coins: 0 };
+  $("pFace").textContent = me.face;
+  $("pName").textContent = `${me.name} Lv${lv}`;
+  show("play");
+  setStage(0);
+  requestAnimationFrame(loop);
+}
+
+// 敵の登場。戦うを押すまで時間は進まない
+function setStage(n) {
+  G.stage = n;
+  G.enemy = ENEMIES[n];
+  G.eHp = G.enemy.hp; G.pHp = G.maxHp; G.charge = 0; G.wait = true; G.busy = false; G.revived = false;
+  $("eFace").getAnimations().forEach(a => a.cancel());
+  $("eFace").textContent = G.enemy.face;
+  $("eName").textContent = G.enemy.name;
+  $("oText").textContent = (n ? "撃破！ 体力が全回復した。次は" : "") + `${G.enemy.face} ${G.enemy.name}があらわれた！`;
+  $("msg").textContent = "";
+  $("play").classList.add("wait");
+  hud();
+}
+
+function fight() {
+  if (!G || !G.wait) return;
+  G.wait = false; G.last = performance.now();
+  $("play").classList.remove("wait");
+  document.activeElement.blur();
+  newWord();
+}
+
+function newWord() {
+  const mix = G.enemy.mix;
+  const list = WORDS[mix[Math.floor(Math.random() * mix.length)]];
+  let w;
+  do { w = list[Math.floor(Math.random() * list.length)]; } while (w[0] === G.prev);
+  G.prev = w[0]; G.kana = w[1];
+  G.states = [{ i: 0, buf: "" }]; G.typed = ""; G.clean = true;
+  G.power = guide(G.kana, G.states[0]).length;
+  $("word").textContent = w[0];
+  $("kana").textContent = w[1];
+  renderRoma();
+}
+
+function renderRoma() {
+  const rest = guide(G.kana, G.states[0]);
+  $("done").textContent = G.typed;
+  $("next").textContent = rest.slice(0, 1);
+  $("rest").textContent = rest.slice(1);
+}
+
+function hud() {
+  $("hStage").textContent = `ステージ ${G.stage + 1} / ${ENEMIES.length}`;
+  $("hCombo").textContent = `${G.combo} コンボ`;
+  $("pHp").style.width = G.pHp / G.maxHp * 100 + "%";
+  $("pText").textContent = `HP ${G.pHp} / ${G.maxHp}`;
+  $("eHp").style.width = G.eHp / G.enemy.hp * 100 + "%";
+  $("eText").textContent = `HP ${G.eHp} / ${G.enemy.hp}`;
+  $("charge").style.width = Math.min(100, G.charge * 100) + "%";
+  $("enemy").classList.toggle("danger", G.charge > 0.75);
+}
+
+function flash(el) { el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); }
+
+// 弾を飛ばして、ダメージ表示
+function effect(toEnemy, icon, dmg) {
+  const arena = $("arena"), target = $(toEnemy ? "enemy" : "player");
+  const shot = document.createElement("div");
+  shot.className = "shot"; shot.textContent = icon; shot.style.left = "0";
+  arena.append(shot);
+  const w = arena.clientWidth, a = w * 0.2, b = w * 0.75;
+  shot.animate([
+    { transform: `translateX(${toEnemy ? a : b}px) rotate(0deg)` },
+    { transform: `translateX(${toEnemy ? b : a}px) rotate(${toEnemy ? 360 : -360}deg)` },
+  ], { duration: 250, fill: "forwards" });
+  setTimeout(() => {
+    shot.remove();
+    flash(target);
+    const pop = document.createElement("div");
+    pop.className = "pop"; pop.textContent = "-" + dmg;
+    pop.style.left = (toEnemy ? 72 : 18) + "%";
+    arena.append(pop);
+    setTimeout(() => pop.remove(), 800);
+  }, 250);
+}
+
+// 時間経過：敵の攻撃
+function update(dt) {
+  if (!G || G.wait || G.busy) return;
+  G.time += dt;
+  G.charge += dt / (G.enemy.every * SLOW[G.diff] * (G.me.slow || 1));
+  if (G.charge >= 1) {
+    G.charge = 0;
+    G.pHp = Math.max(0, G.pHp - G.enemy.atk);
+    effect(false, G.enemy.shot, G.enemy.atk);
+    beep(110, 0.3, 0.1, "sawtooth");
+    $("msg").textContent = `${G.enemy.name}の攻撃！`;
+    if (!G.pHp) {
+      if (!G.me.revive || G.revived) return finish(false);
+      G.revived = true; G.pHp = Math.round(G.maxHp / 2);
+      banner("復活！"); burst($("pFace"), ["🔥","✨","🌟"], 30);
+    }
+  }
+  hud();
+}
+
+function loop(now) {
+  if (!G) return;
+  // 別タブにいた間の分は一度に進めない
+  const dt = Math.min(0.25, Math.max(0, now - G.last) / 1000); G.last = now;
+  update(dt);
+  if (G) requestAnimationFrame(loop);
+}
+
+function type(key) {
+  if (G.busy) return;
+  const next = step(G.kana, G.states, key);
+  const play = $("play");
+  if (!next.length) {
+    G.miss++; G.combo = 0; G.clean = false;
+    G.charge = Math.min(1, G.charge + 0.04);
+    play.classList.remove("miss"); void play.offsetWidth; play.classList.add("miss");
+    beep(130, 0.12, 0.08);
+    hud();
+    return;
+  }
+  play.classList.remove("miss");
+  G.states = next; G.typed += key; G.ok++; G.combo++;
+  G.maxCombo = Math.max(G.maxCombo, G.combo);
+  beep(880, 0.04);
+  if (next.some(s => s.i >= G.kana.length)) attack();
+  else renderRoma();
+  if (G) hud();
+}
+
+function attack() {
+  const me = G.me;
+  const rate = (G.clean ? 1.3 : 1) * (1 + Math.min(0.5, Math.floor(G.combo / 20) * 0.1) * (me.combo || 1))
+    * (me.power || 1) * (1 + (G.lv - 1) * 0.08);
+  const dmg = Math.round(G.power * rate);
+  G.eHp = Math.max(0, G.eHp - dmg);
+  effect(true, me.shot || SHOTS[Math.floor(Math.random() * SHOTS.length)], dmg);
+  beep(1320, 0.12);
+  $("msg").textContent = G.clean ? "会心の一撃！" : "攻撃！";
+  if (me.heal) G.pHp = Math.min(G.maxHp, G.pHp + me.heal);
+  if (me.freeze && ++G.attacks % me.freeze === 0) { G.charge = 0; $("msg").textContent = "❄️ 敵のゲージを凍らせた！"; }
+  gain(3);
+  if (G.eHp) return newWord();
+  defeat();
+}
+
+function gain(base) {
+  const n = Math.round(base * COIN_RATE[G.diff] * (G.me.coin || 1));
+  G.coins += n; S.coins += n; save();
+  return n;
+}
+
+// 撃破演出が終わるまで、入力も敵の攻撃も止める
+function defeat() {
+  const game = G, last = G.stage + 1 === ENEMIES.length;
+  G.busy = true; G.charge = 0;
+  const got = gain(KILL_COINS[G.stage] + (last ? 100 : 0));
+  $("word").textContent = `🪙 +${got}コイン`;
+  $("kana").textContent = ""; $("done").textContent = $("next").textContent = $("rest").textContent = "";
+  const face = $("eFace");
+  // とどめの連続爆発 → 吹っ飛ぶ → 撃破の文字
+  [0, 180, 360, 540].forEach(t => setTimeout(() => {
+    if (G !== game) return;
+    burst(face, ["💥","✨","🔥"], 16); flash($("enemy")); quake(); beep(90 + t / 4, 0.25, 0.12, "sawtooth");
+  }, 250 + t));
+  setTimeout(() => {
+    if (G !== game) return;
+    face.animate([{ transform: "none" }, { transform: "translate(60px,-260px) rotate(1080deg) scale(.1)", opacity: 0 }],
+      { duration: 700, easing: "ease-in", fill: "forwards" });
+    screenFlash("#fff");
+    banner(last ? "完全勝利！" : "撃破！");
+    burst(face, [game.enemy.face, "🍣", "🪙", "⭐", "🎉"], 70);
+    if (last) [300, 650, 1000].forEach(t => setTimeout(() => { fireworks(); beep(600 + t, 0.3, 0.08, "triangle"); }, t));
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.3, 0.09, "triangle"), i * 110));
+  }, 1000);
+  setTimeout(() => {
+    if (G !== game) return;
+    if (last) finish(true); else setStage(G.stage + 1);
+  }, last ? 3000 : 2400);
+}
+
+// ---- 演出 ----
+function fxAdd(cls, ms) {
+  const el = document.createElement("div");
+  el.className = cls; $("fx").append(el);
+  setTimeout(() => el.remove(), ms);
+  return el;
+}
+function burst(from, icons, n, at) {
+  const r = from && from.getBoundingClientRect();
+  const x = at ? at[0] : r.x + r.width / 2, y = at ? at[1] : r.y + r.height / 2;
+  for (let i = 0; i < n; i++) {
+    const el = fxAdd("p", 1400);
+    el.textContent = icons[i % icons.length];
+    Object.assign(el.style, { left: x + "px", top: y + "px", fontSize: 16 + Math.random() * 34 + "px" });
+    const a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 320;
+    const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    el.animate([
+      { transform: "translate(-50%,-50%) scale(.3)", opacity: 1 },
+      { transform: `translate(${dx}px,${dy}px) rotate(${dx}deg) scale(1.2)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${dx * 1.15}px,${dy + 180}px) rotate(${dx * 2}deg)`, opacity: 0 },
+    ], { duration: 800 + Math.random() * 600, easing: "ease-out", fill: "forwards" });
+  }
+}
+function fireworks() {
+  burst(null, ["🎆","✨","🌟","🎉","🍣"], 40, [innerWidth * (0.15 + Math.random() * 0.7), innerHeight * (0.15 + Math.random() * 0.4)]);
+}
+function screenFlash(color) {
+  const el = fxAdd("flash", 600);
+  el.style.background = color;
+  el.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 500, fill: "forwards" });
+}
+function banner(text) {
+  const el = fxAdd("banner", 1500);
+  el.textContent = text;
+  el.animate([
+    { transform: "scale(4)", opacity: 0 },
+    { transform: "scale(.9)", opacity: 1, offset: 0.2 },
+    { transform: "scale(1)", opacity: 1, offset: 0.8 },
+    { transform: "scale(1.4)", opacity: 0 },
+  ], { duration: 1400, fill: "forwards" });
+}
+function quake() { const a = $("app"); a.classList.remove("quake"); void a.offsetWidth; a.classList.add("quake"); }
+
+// ---- ガチャと編成 ----
+let rolling = false;
+function card(c, extra = "") {
+  return `<div class="ic">${c.face}</div>${c.r}<b>${c.name}</b>${c.text}${extra}`;
+}
+function rollOne(minSR) {
+  const pool = minSR ? { SR: RATES.SR, SSR: RATES.SSR } : RATES;
+  let x = Math.random() * Object.values(pool).reduce((a, b) => a + b), rarity;
+  for (const [k, v] of Object.entries(pool)) { rarity = k; if ((x -= v) < 0) break; }
+  const list = CHARS.filter(c => c.r === rarity && c.id !== "chef");
+  return list[Math.floor(Math.random() * list.length)];
+}
+function pull(n) {
+  const cost = n === 10 ? 900 : 100;
+  if (rolling || S.coins < cost) return;
+  rolling = true; S.coins -= cost;
+  const got = [];
+  for (let i = 0; i < n; i++) {
+    const c = rollOne(n === 10 && i === 9 && !got.some(g => g.c.r[0] === "S"));
+    const before = S.owned[c.id] || 0;
+    S.owned[c.id] = Math.min(5, before + 1);
+    got.push({ c, tag: !before ? "🆕 NEW!" : before < 5 ? `⬆ Lv${before + 1}` : "Lv MAX（20コイン返却）" });
+    if (before === 5) S.coins += 20;
+  }
+  save(); renderGacha();
+  $("drawn").innerHTML = "";
+  $("capsule").className = "roll";
+  [0, 200, 400, 600, 800].forEach((t, i) => setTimeout(() => beep(300 + i * 90, 0.1, 0.07, "square"), t));
+  setTimeout(() => {
+    rolling = false;
+    $("capsule").className = "";
+    $("capsule").textContent = "";
+    $("drawn").innerHTML = got.map((g, i) =>
+      `<div class="card ${g.c.r} reveal" style="animation-delay:${i * 0.12}s">${card(g.c, `<br><b>${g.tag}</b>`)}</div>`).join("");
+    const best = ["SSR", "SR", "R", "N"].find(r => got.some(g => g.c.r === r));
+    screenFlash({ SSR: "linear-gradient(135deg,#f55,#fd0,#4d8,#49f,#c5f)", SR: "#ffd34d", R: "#7ec3ff", N: "#fff" }[best]);
+    if (best === "SSR") { banner("SSR！！"); quake(); [300, 600, 900].forEach(t => setTimeout(fireworks, t)); }
+    else if (best === "SR") { banner("SR！"); fireworks(); }
+    beep(best[0] === "S" ? 1568 : 988, 0.5, 0.1, "triangle");
+  }, 1100);
+}
+function renderGacha() {
+  $("gCoins").textContent = `🪙 ${S.coins} コイン`;
+  $("pull1").disabled = S.coins < 100;
+  $("pull10").disabled = S.coins < 900;
+}
+function openGacha() {
+  show("gacha"); renderGacha();
+  $("drawn").innerHTML = ""; $("capsule").textContent = "🥚";
+}
+function openChars() {
+  show("chars");
+  $("list").innerHTML = CHARS.map(c => {
+    const lv = S.owned[c.id];
+    return lv
+      ? `<button class="card ${c.r} ${c.id === S.use ? "sel" : ""}" data-id="${c.id}">${card(c, `<br><b>Lv${lv}${c.id === S.use ? "・使用中" : ""}</b>`)}</button>`
+      : `<button class="card" disabled><div class="ic">❓</div>${c.r}<b>未入手</b>ガチャで入手</button>`;
+  }).join("");
+}
+$("list").onclick = e => {
+  const b = e.target.closest("[data-id]");
+  if (!b) return;
+  S.use = b.dataset.id; save(); beep(988, 0.15); openChars();
+};
+$("toGacha").onclick = openGacha;
+$("toChars").onclick = openChars;
+$("pull1").onclick = () => pull(1);
+$("pull10").onclick = () => pull(10);
+document.querySelectorAll(".home").forEach(b => b.onclick = () => toTitle());
+function titleInfo() {
+  const me = myChar();
+  $("tInfo").textContent = `使用中：${me.face} ${me.name} Lv${S.owned[me.id] || 1}　🪙 ${S.coins} コイン`;
+}
+titleInfo();
+
+function finish(win) {
+  const g = G;
+  hud();
+  G = null;
+  const total = g.ok + g.miss;
+  $("rTitle").textContent = win ? "🏆 全敵撃破！" : "💥 やられた…";
+  $("verdict").textContent = win ? "あなたの勝ちです" : `${g.enemy.face} ${g.enemy.name}に敗れた（残りHP ${g.eHp}）`;
+  $("stats").innerHTML = [
+    ["撃破した敵", `${win ? ENEMIES.length : g.stage} / ${ENEMIES.length}体`],
+    ["戦闘時間", g.time.toFixed(1) + "秒"],
+    ["正しく打ったキー", g.ok + "回"],
+    ["ミス", g.miss + "回"],
+    ["正確さ", (total ? Math.round(g.ok / total * 100) : 0) + "%"],
+    ["獲得コイン", `🪙 ${g.coins}（所持 ${S.coins}）`],
+    ["最大コンボ", g.maxCombo + ""],
+    ["1秒あたり", (g.time ? g.ok / g.time : 0).toFixed(2) + "打"],
+  ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  $("hStage").textContent = "決着！";
+  $("hCombo").textContent = "";
+  show("result");
+}
+
+function toTitle() {
+  G = null;
+  $("hStage").textContent = "寿司バトルタイピング";
+  $("hCombo").textContent = "";
+  titleInfo();
+  show("title");
+}
+
+document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => start(+b.dataset.d));
+$("go").onclick = fight;
+$("again").onclick = () => start(lastDiff);
+$("back").onclick = toTitle;
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") return toTitle();
+  // IMEがオンだと e.key が使えないので、物理キーから読む
+  let key = e.key;
+  if (key.length !== 1) {
+    const m = /^(?:Key([A-Z])|Digit(\d))$/.exec(e.code);
+    key = m ? (m[1] || m[2]).toLowerCase() : { Comma: ",", Period: ".", Minus: "-" }[e.code];
+    if (!key && e.key !== "Enter") return;
+  }
+  if (G) {
+    e.preventDefault();
+    if (G.wait) { if (e.key === "Enter" && !e.repeat) fight(); }
+    else if (key) type(key.toLowerCase());
+    return;
+  }
+  const on = id => $(id).classList.contains("on");
+  if (on("title") && key.toLowerCase() === "g") openGacha();
+  else if (on("title") && key.toLowerCase() === "c") openChars();
+  else if (on("gacha") && e.key === "Enter") { e.preventDefault(); if (!e.repeat) pull(1); }
+  else if (on("title") && ["1","2","3"].includes(key)) { e.preventDefault(); start(+key - 1); }
+  else if ($("result").classList.contains("on") && e.key === "Enter") { e.preventDefault(); start(lastDiff); }
+});
+</script>
+</body>
+</html>
