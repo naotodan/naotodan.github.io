@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>寿司バトルタイピング</title>
+<meta name="description" content="日本語のローマ字入力で敵と戦う無料のタイピングゲーム。3体の敵を撃破し、ガチャでキャラを集められます。">
 <meta name="claude:search" content="日本語のローマ字タイピングで敵を攻撃して撃破するバトルゲーム。コインでガチャを回してキャラクターを集め、編成して戦う。寿司がテーマのタイピング練習ゲーム。">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -158,7 +159,12 @@
 </div>
 <!-- 広告枠：下の AD に AdSense の番号を入れると表示される（戦闘中は隠す） -->
 <div id="ad" style="width:min(860px,100vw);margin-top:12px" hidden></div>
-<p style="margin-top:12px;font-size:13px"><a href="about.html" style="color:#cfd6ff">遊び方</a>　<a href="privacy.html" style="color:#cfd6ff">プライバシーポリシー</a></p>
+<div id="info" style="width:min(860px,100vw);margin-top:16px;background:#f6ead2;border-radius:16px;padding:20px;line-height:1.9;font-size:14px">
+<h2 style="font-size:18px">寿司バトルタイピングとは</h2>
+<p>日本語のローマ字入力で敵と戦う、無料のタイピング練習ゲームです。お題を打ち切ると寿司が飛んで敵を攻撃します。敵も時間とともに反撃してくるので、速さと正確さの両方が必要です。</p>
+<p>タコ入道、カニ将軍、大王イカの3体を撃破すればクリア。戦って集めたコインでガチャを回すと、能力の違う10人のキャラから好きな相棒を選べます。登録もダウンロードも不要です。</p>
+<nav><a href="guide.html">攻略ガイド</a>　<a href="characters.html">キャラ図鑑</a>　<a href="typing.html">タイピング上達法</a>　<a href="about.html">このサイトについて</a>　<a href="terms.html">利用規約</a>　<a href="privacy.html">プライバシーポリシー</a></nav>
+</div>
 <div id="fx"></div>
 
 <script>
@@ -278,6 +284,7 @@ function show(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
   document.activeElement.blur();
   $("ad").hidden = !AD.client || id === "play";
+  if ($("info")) $("info").hidden = id === "play";
 }
 
 // ---- 広告（自分のサイトに置くときに設定する） ----
